@@ -1,0 +1,20 @@
+{
+  "name": "USB_HOST",
+  "build": {
+    "includeDir": "App",
+    "srcDir": ".",
+    "srcFilter": [
+      "+<App/*.c>",
+      "+<Target/*.c>",
+      "+<../Middlewares/ST/STM32_USB_Host_Library/Core/Src/*.c>",
+      "+<../Middlewares/ST/STM32_USB_Host_Library/Class/MSC/Src/*.c>"
+    ],
+    "flags": [
+      "-I App",
+      "-I Target",
+      "-I ../Middlewares/ST/STM32_USB_Host_Library/Core/Inc",
+      "-I ../Middlewares/ST/STM32_USB_Host_Library/Class/MSC/Inc"
+    ],
+    "libArchive": false
+  }
+}

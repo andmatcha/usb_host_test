@@ -1,0 +1,24 @@
+{
+  "name": "FATFS",
+  "build": {
+    "includeDir": "App",
+    "srcDir": ".",
+    "srcFilter": [
+      "+<App/*.c>",
+      "+<Target/*.c>",
+      "+<../Middlewares/Third_Party/FatFs/src/diskio.c>",
+      "+<../Middlewares/Third_Party/FatFs/src/ff.c>",
+      "+<../Middlewares/Third_Party/FatFs/src/ff_gen_drv.c>"
+    ],
+    "flags": [
+      "-I App",
+      "-I Target",
+      "-I ../USB_HOST/Target",
+      "-I ../Middlewares/Third_Party/FatFs/src",
+      "-I ../Middlewares/Third_Party/FatFs/src/option",
+      "-I ../Middlewares/ST/STM32_USB_Host_Library/Core/Inc",
+      "-I ../Middlewares/ST/STM32_USB_Host_Library/Class/MSC/Inc"
+    ],
+    "libArchive": false
+  }
+}
