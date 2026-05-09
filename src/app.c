@@ -9,8 +9,13 @@
 #define CAN_COORDINATE_REQUEST_ID 0x208U
 #define CAN_COORDINATE_RESPONSE_ID 0x209U
 #define CAN_COORDINATE_REQUEST_INDEX 2U
+#define USER_BUTTON_ACTIVE_STATE GPIO_PIN_RESET
+#define USER_BUTTON_DEBOUNCE_MS 50U
 
 extern CAN_HandleTypeDef hcan1;
+
+static uint8_t user_button_was_pressed;
+static uint32_t last_user_button_trigger_ms;
 
 static void store_i32_le(uint8_t *destination, int32_t value)
 {
@@ -53,11 +58,27 @@ static void can_send_position(int32_t latitude_e7, int32_t longitude_e7)
            (long)longitude_e7);
 }
 
-static void can_handle_coordinate_request(const CAN_RxHeaderTypeDef *rx_header, const uint8_t *rx_data)
+static void read_and_send_position(const char *source)
 {
     int32_t latitude_e7;
     int32_t longitude_e7;
 
+    if (usb_storage_reader_read_next_position(&latitude_e7, &longitude_e7) == 0U) {
+        printf("[%s] ERROR: coordinate read failed; 0x%03lX was not sent\r\n",
+               source,
+               (unsigned long)CAN_COORDINATE_RESPONSE_ID);
+        return;
+    }
+
+    printf("[%s] read coordinate: latitude_e7=%ld longitude_e7=%ld\r\n",
+           source,
+           (long)latitude_e7,
+           (long)longitude_e7);
+    can_send_position(latitude_e7, longitude_e7);
+}
+
+static void can_handle_coordinate_request(const CAN_RxHeaderTypeDef *rx_header, const uint8_t *rx_data)
+{
     if ((rx_header->IDE != CAN_ID_STD) ||
         (rx_header->RTR != CAN_RTR_DATA) ||
         (rx_header->StdId != CAN_COORDINATE_REQUEST_ID) ||
@@ -68,13 +89,7 @@ static void can_handle_coordinate_request(const CAN_RxHeaderTypeDef *rx_header, 
 
     printf("[can] coordinate request received on 0x%03lX\r\n",
            (unsigned long)CAN_COORDINATE_REQUEST_ID);
-
-    if (usb_storage_reader_read_next_position(&latitude_e7, &longitude_e7) == 0U) {
-        printf("[can] no coordinate was sent; USB text scan did not produce a position\r\n");
-        return;
-    }
-
-    can_send_position(latitude_e7, longitude_e7);
+    read_and_send_position("can");
 }
 
 static void can_poll(void)
@@ -122,14 +137,42 @@ static void can_init(void)
            (unsigned int)CAN_COORDINATE_REQUEST_INDEX);
 }
 
+static uint8_t user_button_is_pressed(void)
+{
+    return (uint8_t)(HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == USER_BUTTON_ACTIVE_STATE);
+}
+
+static void user_button_init(void)
+{
+    user_button_was_pressed = user_button_is_pressed();
+    last_user_button_trigger_ms = 0U;
+}
+
+static void user_button_poll(void)
+{
+    const uint8_t user_button_pressed = user_button_is_pressed();
+    const uint32_t now_ms = HAL_GetTick();
+
+    if ((user_button_pressed != 0U) && (user_button_was_pressed == 0U) &&
+        ((now_ms - last_user_button_trigger_ms) >= USER_BUTTON_DEBOUNCE_MS)) {
+        last_user_button_trigger_ms = now_ms;
+        printf("[button] coordinate request received\r\n");
+        read_and_send_position("button");
+    }
+
+    user_button_was_pressed = user_button_pressed;
+}
+
 void init(void)
 {
     usb_storage_reader_init();
     can_init();
+    user_button_init();
 }
 
 void poll(void)
 {
     usb_storage_reader_poll();
     can_poll();
+    user_button_poll();
 }
